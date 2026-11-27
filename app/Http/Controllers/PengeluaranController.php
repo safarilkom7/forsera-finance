@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\StatusPersetujuanPengeluaran;
-use App\Exports\ArrayExport;
+use App\Exports\PengeluaranExport;
 use App\Http\Requests\PengeluaranRequest;
 use App\Models\Item;
 use App\Models\JenisPengeluaran;
@@ -253,7 +253,7 @@ class PengeluaranController extends Controller
             ->all();
 
         return Excel::download(
-            new ArrayExport('Pengeluaran', ['Tanggal', 'Unit', 'Jenis', 'Metode', 'Total', 'Item', 'Jumlah', 'Satuan', 'Harga satuan', 'Subtotal item', 'Status', 'Dari Kas', 'Catatan', 'Dibuat oleh'], $rows),
+            new PengeluaranExport('Pengeluaran', ['Tanggal', 'Unit', 'Jenis', 'Metode', 'Total', 'Item', 'Jumlah', 'Satuan', 'Harga satuan', 'Subtotal item', 'Status', 'Dari Kas', 'Catatan', 'Dibuat oleh'], $rows),
             'pengeluaran-'.$filter['dari'].'-'.$filter['sampai'].'.xlsx',
         );
     }

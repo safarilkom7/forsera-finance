@@ -1,11 +1,13 @@
 <?php
 
 use App\Enums\StatusVerifikasi;
+use App\Exports\PemasukanExport;
 use App\Models\Pemasukan;
 use App\Models\PeriodeTutup;
 use App\Models\Rekonsiliasi;
 use App\Models\User;
 use App\Services\PengaturanService;
+use Maatwebsite\Excel\Facades\Excel;
 
 it('menyimpan pemasukan baru dengan status belum dicek', function () {
     $master = masterDasar();
@@ -156,4 +158,34 @@ it('menampilkan pemeriksa transaksi dan tautan verifikasi sesuai peran', functio
     $this->actingAs($staf)->get('/pemasukan')
         ->assertOk()
         ->assertDontSee(route('rekonsiliasi.create'), false);
+});
+
+it('menghasilkan ekspor pemasukan dengan gaya modern dan format nominal rupiah', function () {
+    Excel::fake();
+
+    $master = masterDasar();
+    $owner = pengguna(User::ROLE_OWNER);
+    Pemasukan::factory()->create([
+        'tanggal' => now()->toDateString(),
+        'unit_usaha_id' => $master['resto']->id,
+        'kategori_pemasukan_id' => $master['kategori_resto']->id,
+        'metode_pembayaran_id' => $master['tunai']->id,
+        'nominal' => 125_000,
+        'dibuat_oleh' => $owner->id,
+    ]);
+
+    $dari = now()->startOfYear()->toDateString();
+    $sampai = now()->endOfYear()->toDateString();
+
+    $this->actingAs($owner)
+        ->get(route('pemasukan.export', ['dari' => $dari, 'sampai' => $sampai]))
+        ->assertOk();
+
+    Excel::assertDownloaded('pemasukan-'.$dari.'-'.$sampai.'.xlsx', function ($export) {
+        expect($export)->toBeInstanceOf(PemasukanExport::class)
+            ->and($export->columnFormats()['E'])->toBe('"Rp" #,##0')
+            ->and($export->array())->toHaveCount(1);
+
+        return true;
+    });
 });

@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\StatusVerifikasi;
-use App\Exports\ArrayExport;
+use App\Exports\PemasukanExport;
 use App\Http\Requests\PemasukanRequest;
 use App\Models\KategoriPemasukan;
 use App\Models\MetodePembayaran;
@@ -230,7 +230,7 @@ class PemasukanController extends Controller
             ->all();
 
         return Excel::download(
-            new ArrayExport('Pemasukan', ['Tanggal', 'Unit', 'Kategori', 'Metode', 'Nominal', 'Status', 'Catatan', 'Dibuat oleh'], $rows),
+            new PemasukanExport('Pemasukan', ['Tanggal', 'Unit', 'Kategori', 'Metode', 'Nominal', 'Status', 'Catatan', 'Dibuat oleh'], $rows),
             'pemasukan-'.$filter['dari'].'-'.$filter['sampai'].'.xlsx',
         );
     }

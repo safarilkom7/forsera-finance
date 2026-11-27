@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\StatusPersetujuanPengeluaran;
+use App\Exports\PengeluaranExport;
 use App\Models\Item;
 use App\Models\JenisPengeluaran;
 use App\Models\Pengeluaran;
@@ -8,6 +9,8 @@ use App\Models\Satuan;
 use App\Models\User;
 use App\Services\PengaturanService;
 use Maatwebsite\Excel\Facades\Excel;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Border;
 
 function siapkanItem(): Item
 {
@@ -162,6 +165,17 @@ it('menyertakan rincian item dalam ekspor pengeluaran tanpa menggandakan total t
         ->assertOk();
 
     Excel::assertDownloaded('pengeluaran-'.$dari.'-'.$sampai.'.xlsx', function ($export) {
+        expect($export)->toBeInstanceOf(PengeluaranExport::class);
+
+        $sheet = (new Spreadsheet)->getActiveSheet();
+        $sheet->setCellValue('A1', 'Tanggal');
+        $sheet->setCellValue('N3', 'Data');
+        $export->styles($sheet);
+
+        expect($sheet->getStyle('A1')->getFill()->getStartColor()->getARGB())->toBe('FF1E3A5F')
+            ->and($sheet->getStyle('A2')->getBorders()->getTop()->getBorderStyle())->toBe(Border::BORDER_THIN)
+            ->and($export->columnFormats()['I'])->toBe('"Rp" #,##0');
+
         expect($export->headings())->toContain('Item', 'Jumlah', 'Satuan', 'Harga satuan')
             ->and($export->array())->toHaveCount(3);
 
