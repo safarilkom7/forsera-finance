@@ -11,7 +11,7 @@ class PengeluaranExport extends ModernArrayExport implements WithColumnFormattin
     {
         return [
             'E' => '"Rp" #,##0',
-            'G' => '0.000',
+            'G' => '0.###',
             'I' => '"Rp" #,##0',
             'J' => '"Rp" #,##0',
         ];

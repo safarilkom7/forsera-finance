@@ -174,7 +174,7 @@ it('menyertakan rincian item dalam ekspor pengeluaran tanpa menggandakan total t
 
         expect($sheet->getStyle('A1')->getFill()->getStartColor()->getARGB())->toBe('FF1E3A5F')
             ->and($sheet->getStyle('A2')->getBorders()->getTop()->getBorderStyle())->toBe(Border::BORDER_THIN)
-            ->and($export->columnFormats()['G'])->toBe('0.000')
+            ->and($export->columnFormats()['G'])->toBe('0.###')
             ->and($export->columnFormats()['I'])->toBe('"Rp" #,##0')
             ->and($export->columnWidths()['G'])->toBe(12)
             ->and($export->columnWidths()['H'])->toBe(20);
