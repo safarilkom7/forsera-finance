@@ -228,24 +228,32 @@ class PengeluaranController extends Controller
         $filter = $this->filterData($request, $user);
 
         $rows = $this->terfilter($filter, $user)
-            ->with(['unitUsaha', 'jenis', 'metode', 'dibuatOleh'])
+            ->with(['unitUsaha', 'jenis', 'metode', 'dibuatOleh', 'detail.item', 'detail.satuan'])
             ->orderBy('tanggal')
             ->get()
-            ->map(fn (Pengeluaran $p) => [
-                $p->tanggal->toDateString(),
-                $p->unitUsaha->nama,
-                $p->jenis->nama,
-                $p->metode->nama,
-                (int) $p->total_nominal,
-                $p->status_persetujuan->getLabel(),
-                $p->dari_kas_harian ? 'Ya' : 'Tidak',
-                $p->note,
-                $p->dibuatOleh->name,
-            ])
+            ->flatMap(fn (Pengeluaran $p) => ($p->detail->isEmpty() ? collect([null]) : $p->detail)
+                ->values()
+                ->map(fn ($detail, $index) => [
+                    $p->tanggal->toDateString(),
+                    $p->unitUsaha->nama,
+                    $p->jenis->nama,
+                    $p->metode->nama,
+                    $index === 0 ? (int) $p->total_nominal : null,
+                    $detail?->item?->nama,
+                    $detail?->jumlah,
+                    $detail?->satuan?->nama,
+                    $detail?->harga_satuan,
+                    $detail?->subtotal,
+                    $p->status_persetujuan->getLabel(),
+                    $p->dari_kas_harian ? 'Ya' : 'Tidak',
+                    $p->note,
+                    $p->dibuatOleh->name,
+                ])
+            )
             ->all();
 
         return Excel::download(
-            new ArrayExport('Pengeluaran', ['Tanggal', 'Unit', 'Jenis', 'Metode', 'Total', 'Status', 'Dari Kas', 'Catatan', 'Dibuat oleh'], $rows),
+            new ArrayExport('Pengeluaran', ['Tanggal', 'Unit', 'Jenis', 'Metode', 'Total', 'Item', 'Jumlah', 'Satuan', 'Harga satuan', 'Subtotal item', 'Status', 'Dari Kas', 'Catatan', 'Dibuat oleh'], $rows),
             'pengeluaran-'.$filter['dari'].'-'.$filter['sampai'].'.xlsx',
         );
     }

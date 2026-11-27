@@ -7,6 +7,7 @@ use App\Models\Pengeluaran;
 use App\Models\Satuan;
 use App\Models\User;
 use App\Services\PengaturanService;
+use Maatwebsite\Excel\Facades\Excel;
 
 function siapkanItem(): Item
 {
@@ -117,4 +118,65 @@ it('owner dapat menolak pengeluaran yang menunggu', function () {
         ->assertRedirect(route('pengeluaran.index'));
 
     expect($pengeluaran->refresh()->status_persetujuan)->toBe(StatusPersetujuanPengeluaran::DITOLAK);
+});
+
+it('menyertakan rincian item dalam ekspor pengeluaran tanpa menggandakan total transaksi', function () {
+    Excel::fake();
+
+    $master = masterDasar();
+    $owner = pengguna(User::ROLE_OWNER);
+    $jenis = JenisPengeluaran::query()->firstOrFail();
+    $satuan = Satuan::factory()->create(['nama' => 'Kilogram Ekspor', 'singkatan' => 'kgx']);
+    $item = Item::factory()->create([
+        'nama' => 'Beras Ekspor',
+        'satuan_default_id' => $satuan->id,
+        'jenis_pengeluaran_id' => $jenis->id,
+    ]);
+
+    $pengeluaran = Pengeluaran::factory()->create([
+        'unit_usaha_id' => $master['resto']->id,
+        'jenis_pengeluaran_id' => $jenis->id,
+        'metode_pembayaran_id' => $master['tunai']->id,
+        'total_nominal' => 34_000,
+        'dibuat_oleh' => $owner->id,
+    ]);
+
+    $pengeluaran->detail()->createMany([
+        ['item_id' => $item->id, 'jumlah' => 2, 'satuan_id' => $satuan->id, 'harga_satuan' => 14_000, 'subtotal' => 28_000],
+        ['item_id' => $item->id, 'jumlah' => 3, 'satuan_id' => $satuan->id, 'harga_satuan' => 2_000, 'subtotal' => 6_000],
+    ]);
+
+    Pengeluaran::factory()->create([
+        'unit_usaha_id' => $master['resto']->id,
+        'jenis_pengeluaran_id' => $jenis->id,
+        'metode_pembayaran_id' => $master['tunai']->id,
+        'total_nominal' => 5_000,
+        'dibuat_oleh' => $owner->id,
+    ]);
+
+    $dari = now()->startOfYear()->toDateString();
+    $sampai = now()->endOfYear()->toDateString();
+
+    $this->actingAs($owner)
+        ->get(route('pengeluaran.export', ['dari' => $dari, 'sampai' => $sampai]))
+        ->assertOk();
+
+    Excel::assertDownloaded('pengeluaran-'.$dari.'-'.$sampai.'.xlsx', function ($export) {
+        expect($export->headings())->toContain('Item', 'Jumlah', 'Satuan', 'Harga satuan')
+            ->and($export->array())->toHaveCount(3);
+
+        $rows = $export->array();
+        $itemRows = array_values(array_filter($rows, fn (array $row) => $row[5] === 'Beras Ekspor'));
+
+        expect($itemRows)->toHaveCount(2)
+            ->and($itemRows[0][6])->toBe('2.000')
+            ->and($itemRows[0][7])->toBe('Kilogram Ekspor')
+            ->and($itemRows[0][8])->toBe(14_000)
+            ->and($itemRows[0][9])->toBe(28_000)
+            ->and($itemRows[0][4])->toBe(34_000)
+            ->and($itemRows[1][4])->toBeNull()
+            ->and(array_values(array_filter($rows, fn (array $row) => $row[5] === null))[0][4])->toBe(5_000);
+
+        return true;
+    });
 });
